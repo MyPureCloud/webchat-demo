@@ -1,11 +1,10 @@
 # Running Locally
  * Clone to your computer
- * run
+* run
 
-   ```
-   bower install
+  ```
    npm install
-   ```
+  ```
 
  * Start local server with
 

@@ -1,4 +1,9 @@
-var pureCloudSession = null;
+// The PureCloud Platform SDK is loaded from the official SDK CDN in index.html;
+// its browser bundle exposes a global `require` that serves `platformClient`.
+var platformClient = require('platformClient');
+var client = platformClient.ApiClient.instance;
+var routingApi = new platformClient.RoutingApi();
+var organizationApi = new platformClient.OrganizationApi();
 
 var environments = {
     na : {
@@ -37,8 +42,8 @@ function processQueues(queues){
         $('#queueNameSelect').append('<option value="'+ queue.name +'">'+ queue.name +'</option>');
     }
 
-    if(queues.nextUri && queues.nextUri !== ''){
-        pureCloudSession.get(queues.nextUri).done(processQueues);
+    if(queues.pageNumber < queues.pageCount){
+        routingApi.getRoutingQueues({pageNumber: queues.pageNumber + 1, pageSize: queues.pageSize}).then(processQueues);
     }else{
         $("#queueNameSelect").prop('disabled', false);
         $("#queueLoading").hide();
@@ -101,16 +106,18 @@ $(document).ready(function(){
         }
     });
 
-    pureCloudSession = new PureCloudSession(environments[$('#regionSelect').val()].environment);
-    if(pureCloudSession.hasAuthorizationToken()){
+    client.setEnvironment(environments[$('#regionSelect').val()].environment);
+    if(client.authData && client.authData.accessToken){
         getOrgDetails();
     }
 
-    $("#getorgsettings").click(function(){
+    $("#getorgsettings").click(function(event){
         var clientId = environments[$('#regionSelect').val()].clientId;
 
-        pureCloudSession.environment(environments[$('#regionSelect').val()].environment);
-        pureCloudSession.authorize(clientId,window.location.href.replace(/#/,'')).done(getOrgDetails);
+        client.setEnvironment(environments[$('#regionSelect').val()].environment);
+        client.loginImplicitGrant(clientId,window.location.href.replace(/#/,'')).then(getOrgDetails).catch(function(err){
+            console.error('authorization failed', err);
+        });
 
         event.preventDefault();
         return false;
@@ -125,15 +132,16 @@ function getOrgDetails(){
     $("#queueLoading").show();
 
     $('#queueNameSelect').empty();
-    var configurationApi = new ConfigurationApi(pureCloudSession);
-    var routingApi = new RoutingApi(pureCloudSession);
-
-    configurationApi.getOrganization().done(function(orgDetails){
-        $("#orgName").val(orgDetails.thirdPartyOrgName);
+    // The v1 client's ConfigurationApi.getOrganization() no longer exists in
+    // the Platform API. OrganizationApi.getOrganizationsMe() returns the
+    // Organization resource, which carries `name` and `id` (replacing the
+    // old `thirdPartyOrgName` / `thirdPartyOrgId` fields).
+    organizationApi.getOrganizationsMe().then(function(orgDetails){
+        $("#orgName").val(orgDetails.name);
         $('#orgName').attr('readonly', true);
-        $("#orgId").val(orgDetails.thirdPartyOrgId);
+        $("#orgId").val(orgDetails.id);
         $('#orgId').attr('readonly', true);
     });
 
-    routingApi.getQueues().done(processQueues);
+    routingApi.getRoutingQueues().then(processQueues);
 }
