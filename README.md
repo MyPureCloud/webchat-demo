@@ -3,7 +3,6 @@
  * run
 
    ```
-   bower install
    npm install
    ```
 

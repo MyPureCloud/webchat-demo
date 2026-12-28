@@ -1,7 +1,0 @@
-{
-  "name": "ChatDemoSite",
-  "dependencies": {
-    "chance" : "*",
-    "purecloud-api": "0.25.0"
-  }
-}
